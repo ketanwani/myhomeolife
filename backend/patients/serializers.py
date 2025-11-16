@@ -1,0 +1,52 @@
+from rest_framework import serializers
+from django.contrib.auth.models import User
+from .models import Patient
+
+
+class UserRegistrationSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, min_length=8)
+    password_confirm = serializers.CharField(write_only=True, min_length=8)
+
+    class Meta:
+        model = User
+        fields = ['username', 'email', 'password', 'password_confirm', 'first_name', 'last_name']
+
+    def validate(self, data):
+        if data['password'] != data['password_confirm']:
+            raise serializers.ValidationError("Passwords do not match")
+        return data
+
+    def create(self, validated_data):
+        validated_data.pop('password_confirm')
+        user = User.objects.create_user(
+            username=validated_data['username'],
+            email=validated_data.get('email', ''),
+            password=validated_data['password'],
+            first_name=validated_data.get('first_name', ''),
+            last_name=validated_data.get('last_name', '')
+        )
+        return user
+
+
+class UserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'email', 'first_name', 'last_name']
+
+
+class PatientSerializer(serializers.ModelSerializer):
+    doctor_name = serializers.CharField(source='doctor.get_full_name', read_only=True)
+
+    class Meta:
+        model = Patient
+        fields = [
+            'id', 'name', 'age', 'gender', 'phone', 'address',
+            'notes', 'doctor', 'doctor_name', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['doctor', 'created_at', 'updated_at']
+
+
+class PatientListSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Patient
+        fields = ['id', 'name', 'age', 'gender', 'phone', 'created_at']
